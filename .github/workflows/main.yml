@@ -1,0 +1,44 @@
+name: Build qmod
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unpack source zip
+        run: |
+          zip=$(find . -iname '*imagefactory*.zip' | head -n 1)
+          if [ -n "$zip" ]; then unzip -o "$zip" -x '.github/*'; fi
+          test -f build.sh
+
+      - uses: seanmiddleditch/gha-setup-ninja@v5
+
+      - uses: nttld/setup-ndk@v1
+        id: ndk
+        with:
+          ndk-version: r27c
+
+      - name: Write NDK path
+        run: echo "${{ steps.ndk.outputs.ndk-path }}" > ndkpath.txt
+
+      - name: Set up QPM and restore
+        uses: Fernthedev/qpm-action@v1
+        with:
+          workflow_token: ${{ secrets.GITHUB_TOKEN }}
+          restore: true
+          cache: true
+
+      - name: Build and create qmod
+        run: qpm s qmod
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ImageFactory.qmod
+          path: ImageFactory.qmod
+          if-no-files-found: error
